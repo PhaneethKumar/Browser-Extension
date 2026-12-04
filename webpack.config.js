@@ -1,3 +1,3 @@
-module.exports = {
-	devtool: 'source-map',
-};
+module.exports = (env, argv) => ({
+	devtool: argv.mode === 'development' ? 'source-map' : false,
+});

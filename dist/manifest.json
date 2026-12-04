@@ -1,12 +1,17 @@
 {
 	"manifest_version": 3,
-	"name": "My Carbon Trigger",
+	"name": "Carbon Trigger",
 	"version": "0.1.0",
-	"host_permissions": ["<all_urls>"],
+	"description": "Shows live electricity carbon intensity for your selected India Energy Maps zone.",
+	"icons": {
+		"128": "images/icon-128.png"
+	},
+	"host_permissions": ["https://api.energymap.in/*"],
 	"background": {
 		"service_worker": "background.js"
 	},
 	"action": {
+		"default_icon": "images/icon-128.png",
 		"default_popup": "index.html"
 	}
 }
