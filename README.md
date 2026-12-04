@@ -1,113 +1,184 @@
 # Carbon Trigger Browser Extension
 
-Carbon Trigger is a Chromium browser extension that shows the latest electricity carbon intensity for a selected India Energy Maps zone. It presents a color-coded dot in the browser toolbar and a popup with the carbon-intensity reading, fossil-fuel share when available, and recent readings.
+<p align="center"><img src="dist/images/icon-300.png" alt="Carbon Trigger logo: a green leaf with a lightning bolt" width="120" /></p>
 
-The extension reports electricity carbon intensity; it does not measure a device's electricity consumption. The information is intended to help users consider the carbon impact of electricity use in their selected zone.
+Carbon Trigger is a Chromium browser extension (Chrome, Edge and other Manifest V3 browsers) that shows how "clean" or "dirty" the electricity is right now in your part of India. It uses live data from [India Energy Maps](https://api.energymap.in) and shows it in two places:
 
-## Contents
+- **A colored dot in the browser toolbar** for a quick glance (green = low carbon, dark brown = high carbon).
+- **A popup** with the exact carbon-intensity reading, the fossil-fuel share (when available) and your recent readings.
 
+> **Note:** The extension reports the carbon intensity of the electricity *grid* in your selected zone. It does not measure how much electricity your own device uses. The idea is to help you decide *when* using electricity has a lower carbon impact.
+
+## About this project
+
+This project was built as part of Microsoft's [Web Development for Beginners](https://github.com/microsoft/Web-Dev-For-Beginners) curriculum, in the browser extension project. It was then extended well beyond the basic lesson with caching, reading history, retry handling, input validation and a service-worker-drawn toolbar icon.
+
+---
+
+## Table of contents
+
+- [About this project](#about-this-project)
 - [Features](#features)
+- [Quick start](#quick-start)
 - [Requirements](#requirements)
 - [Build the extension](#build-the-extension)
 - [Load the extension in a browser](#load-the-extension-in-a-browser)
-- [Use the popup](#use-the-popup)
+- [Using the popup](#using-the-popup)
+- [How it works](#how-it-works)
 - [Data source and API requests](#data-source-and-api-requests)
-- [Caching, history, and local data](#caching-history-and-local-data)
+- [Retry behavior](#retry-behavior)
+- [Caching, history and local data](#caching-history-and-local-data)
 - [Toolbar indicator](#toolbar-indicator)
-- [Architecture and project files](#architecture-and-project-files)
+- [Project structure](#project-structure)
 - [Permissions and API-key handling](#permissions-and-api-key-handling)
+- [Publishing to the stores](#publishing-to-the-stores)
 - [Testing and verification](#testing-and-verification)
 - [Troubleshooting](#troubleshooting)
-- [License and acknowledgement](#license-and-acknowledgement)
+- [License and acknowledgements](#license-and-acknowledgements)
+
+---
 
 ## Features
 
-- Supports five India Energy Maps zones: `northern`, `western`, `southern`, `eastern`, and `north-eastern`.
-- Fetches the latest hourly carbon-intensity value using lifecycle factors.
-- Displays carbon intensity in grams of CO₂ per kilowatt-hour (g/kWh).
-- Displays the fossil-fuel percentage if the API provides it.
-- Updates the toolbar icon color to give a quick visual indication of the reading.
-- Caches readings per zone for 30 minutes.
-- Keeps up to 20 successful API readings in local history and displays the 10 most recent.
-- Retries transient network and server failures, with progress shown in the popup.
-- Uses an older cached reading as a fallback if a refresh fails.
+- Supports five India Energy Maps zones: `northern`, `western`, `southern`, `eastern` and `north-eastern`.
+- Fetches the latest hourly carbon-intensity value using **lifecycle** emission factors.
+- Shows carbon intensity in grams of CO₂ per kilowatt-hour (g/kWh).
+- Shows the fossil-fuel percentage when the API provides it (or when it can be calculated from the fuel mix).
+- Changes the toolbar icon color to match the current reading.
+- Caches each zone's reading for **30 minutes** so the API is not called unnecessarily.
+- Keeps up to **20** past readings and shows the **10** most recent.
+- Automatically retries temporary network and server failures, with a progress bar and countdown.
+- Falls back to an older cached reading (with a notice) if a refresh fails.
+- Validates the form with clear, accessible feedback and a Show/Hide toggle for the API key.
 
-## Requirements
+---
 
-- Node.js 18 or later
-- npm 9 or later
-- Google Chrome, Microsoft Edge, or another Chromium browser with Manifest V3 support
-- An India Energy Maps API key
-
-## Build the extension
-
-Clone or download the repository, open a terminal in the project root, and install its dependencies:
+## Quick start
 
 ```sh
 npm install
-```
-
-Create a production bundle:
-
-```sh
 npm run build
 ```
 
-Webpack writes the popup JavaScript bundle to `dist/main.js`. The `dist` directory also contains the extension manifest, popup HTML and styles, image assets, and background service worker used to load the extension.
+Then open `chrome://extensions` (or `edge://extensions`), enable **Developer mode**, click **Load unpacked** and select the `dist` folder. You will need an India Energy Maps API key to see data.
 
-### Available npm scripts
+---
+
+## Requirements
+
+| Requirement | Version / details |
+| --- | --- |
+| Node.js | 18 or later |
+| npm | 9 or later |
+| Browser | Chrome, Edge or another Chromium browser with Manifest V3 support |
+| API key | An India Energy Maps API key |
+
+---
+
+## Build the extension
+
+1. Clone or download the repository and open a terminal in the project root.
+2. Install the dependencies:
+
+   ```sh
+   npm install
+   ```
+
+3. Create a production bundle:
+
+   ```sh
+   npm run build
+   ```
+
+Webpack reads `src/index.js` and writes the bundled popup script to `dist/main.js`. The `dist` folder also holds everything else the browser needs: the manifest, popup HTML and CSS, images and the background service worker. Because `dist` is the folder you load into the browser, it is committed to the repository.
+
+### npm scripts
 
 | Command | What it does |
 | --- | --- |
-| `npm install` | Installs dependencies from the package manifest and lockfile. |
-| `npm run build` | Builds the production popup bundle. |
-| `npm run dev` | Builds in development mode with source maps enabled. |
-| `npm run watch` | Runs webpack in watch mode and rebuilds when source files change. |
-| `npm test` | Not implemented yet; the current script exits with an error. |
+| `npm install` | Installs dependencies from `package.json` and `package-lock.json`. |
+| `npm run build` | Builds the production bundle (`webpack --mode=production`). |
+| `npm run dev` | Builds in development mode with source maps. |
+| `npm run watch` | Rebuilds automatically whenever a source file changes. |
+| `npm test` | Placeholder only. No tests exist yet, so it exits with an error. |
 
-Source maps are enabled only when webpack is run with development mode. The `dev` script sets that mode; `watch` does not set a mode and therefore uses webpack's default mode.
+Source maps are generated only in development mode (see `webpack.config.js`). The `dev` script sets that mode; `watch` does not set a mode, so it uses webpack's default.
+
+---
 
 ## Load the extension in a browser
 
-1. Run `npm run build` from the repository root.
+1. Run `npm run build` from the project root.
 2. Open the extensions page:
    - Chrome: `chrome://extensions`
    - Edge: `edge://extensions`
-3. Enable **Developer mode**.
-4. Choose **Load unpacked**.
-5. Select the repository's `dist` directory.
-6. Pin Carbon Trigger to the toolbar if desired, then select its icon to open the popup.
+3. Turn on **Developer mode**.
+4. Click **Load unpacked**.
+5. Select the project's `dist` folder.
+6. (Optional) Pin Carbon Trigger to the toolbar, then click its icon to open the popup.
 
-After rebuilding the bundle, reload the extension on the browser's extensions page to use the updated code.
+After rebuilding, click the **reload** button for the extension on the extensions page so the browser picks up your changes.
 
-## Use the popup
+---
+
+## Using the popup
 
 ### First-time setup
 
-1. Open the Carbon Trigger popup.
-2. Select one of the supported zones.
-3. Enter an India Energy Maps API key.
-4. Submit the form.
+1. Open the popup.
+2. Choose a **Zone** from the drop-down list.
+3. Enter your **India Energy Maps API key**.
+4. Click **Submit**.
 
-The zone must be one of the five supported values. The API key must contain at least 20 non-whitespace characters to pass the local format check. This check only verifies a minimum length; the API determines whether a key is valid.
+Validation rules:
 
-The key field is masked by default. Use **Show** or **Hide** to toggle its visibility.
+- The zone must be one of the five supported values.
+- The API key must be at least **20 characters** (spaces at the ends are ignored). This only checks the length; the API itself decides whether the key is actually valid.
+- The key field is hidden by default. Click **Show** / **Hide** to reveal or mask it.
 
 ### Returning users
 
-The extension saves the API key and selected zone locally. When the popup is opened later, it loads the saved details and attempts to show a reading. A fresh cached value is displayed immediately; otherwise, the extension contacts the API.
+Your API key and zone are saved in the browser. The next time you open the popup it loads them and shows a reading straight away: a fresh cached value is shown instantly, otherwise the extension contacts the API.
 
-Choose **Change region** to clear the saved API key and zone and return to setup. This action does not clear cached readings or reading history.
+Click **Change region** to remove the saved key and zone and return to the setup form. This also resets the toolbar dot to green. It does **not** delete cached readings or history.
 
-### Results and request states
+### What you can see
 
-- **Live data:** A successful API response is shown and saved to the cache and history.
-- **Cached data:** A still-fresh cached result is shown without a network request.
-- **Older cached data:** If the latest request fails and an older cache entry exists, the popup shows that reading with a notice that live data is unavailable.
-- **Error:** If the request fails and no cache entry is available, the popup displays an error message.
-- **Loading:** The popup shows the current attempt and a progress indicator. Retry waits include a countdown.
+| State | What happens |
+| --- | --- |
+| **Live data** | A successful API response is shown, then saved to the cache and history. The note reads "Live data, fetched …". |
+| **Cached data** | A cached reading less than 30 minutes old is shown without a network request. |
+| **Older cached data** | If a refresh fails but an older cached reading exists, that reading is shown with a notice that live data is unavailable. |
+| **Error** | If the request fails and no cached reading exists, an error message is shown. |
+| **Loading** | A progress bar shows the current attempt, including a countdown during retries. |
 
-The extension does not continuously poll the API in the background. A request is made when the popup initializes for a returning user or after the setup form is submitted.
+The extension **does not poll the API in the background**. It fetches data only when a returning user opens the popup or when the setup form is submitted.
+
+---
+
+## How it works
+
+```mermaid
+flowchart TD
+    A[Popup opens] --> B{Saved key and valid zone?}
+    B -- No --> C[Show setup form and green icon]
+    B -- Yes --> D{Fresh cache under 30 min?}
+    D -- Yes --> H[Show cached reading]
+    D -- No --> E[Fetch from API with retries]
+    E -- Success --> F[Save to cache and history]
+    F --> G[Show live reading]
+    E -- Failure --> I{Older cache available?}
+    I -- Yes --> J[Show older reading with notice]
+    I -- No --> K[Show error message]
+    G --> L[Popup sends color to service worker]
+    H --> L
+    J --> L
+    L --> M[Service worker redraws toolbar dot]
+```
+
+In plain terms: the **popup** (`index.html` + `main.js`) does all the fetching and displaying. When it has a reading, it works out a color and sends a message to the **background service worker** (`background.js`), whose only job is to redraw the toolbar dot. A service worker is used because Manifest V3 extensions cannot keep a normal background page running.
+
+---
 
 ## Data source and API requests
 
@@ -117,140 +188,216 @@ The extension calls the India Energy Maps carbon-intensity endpoint:
 GET https://api.energymap.in/developer/v1/carbon-intensity/by-zone
 ```
 
-It sends these query parameters:
-
-| Parameter | Value | Purpose |
+| Query parameter | Value | Purpose |
 | --- | --- | --- |
-| `zone` | Selected supported zone | Selects the regional data. |
+| `zone` | The selected zone | Chooses the regional data. |
 | `hours` | `0` | Requests the latest value. |
-| `factors` | `lifecycle` | Requests lifecycle carbon-intensity factors. |
+| `factors` | `lifecycle` | Uses lifecycle carbon-intensity factors. |
 
-The API key is sent in the `X-API-Key` request header. Requests have a 15-second timeout.
+The API key is sent in the `X-API-Key` request header. Each request times out after **15 seconds**.
 
-The API module parses carbon-intensity and fossil-share values from supported response-field variants. A response must contain a finite numeric carbon intensity to be accepted; fossil-fuel share is optional. The displayed carbon intensity is rounded to a whole number, while a provided fossil-fuel percentage is displayed to two decimal places.
+### Reading the response
 
-### Retry behavior
+`src/api.js` is tolerant of several response layouts. It looks for the data in the response itself, in a `data` field, in the first item of an array, or in an `items` array, and accepts several field names for each value:
 
-The client makes at most four attempts: one initial request and up to three retries. It retries:
+- **Carbon intensity** (required): for example `carbonIntensity`, `carbon_intensity`, `gco2_per_kwh`, `value` or `kg_co2e_per_mwh`. A response without a finite numeric carbon intensity is rejected as "Unexpected API response shape" and is **not** retried.
+- **Fossil-fuel percentage** (optional): for example `fossilFuelPercentage`, `fossil_share_pct` or `fossil_fuel_share`. If none is present, the extension adds up the `thermal`/`coal` and `gas` shares from the fuel mix when they exist.
+
+The carbon intensity is displayed rounded to a whole number, and the fossil-fuel percentage to two decimal places (one decimal place in the history list). If the API does not provide a fossil-fuel share, the popup says so.
+
+### Error messages
+
+| Situation | Message shown |
+| --- | --- |
+| HTTP 401 / 403 | The API key was rejected. |
+| HTTP 400 / 404 | No data for the requested region. |
+| HTTP 429 | Rate limit reached; try again in a few minutes. |
+| Network error | The API could not be reached; check the extension's network permissions. |
+| Anything else | Could not reach the service after 4 attempts. |
+
+---
+
+## Retry behavior
+
+The client makes **at most 4 attempts** (one initial request plus up to three retries). It retries only temporary problems:
 
 - Network failures and timeouts
 - HTTP 408 (request timeout)
-- HTTP 429 (rate limit)
-- HTTP 5xx server errors
+- HTTP 429 (too many requests)
+- HTTP 5xx (server errors)
 
-Other HTTP 4xx responses are not retried. Retry delays use exponential backoff starting at one second, with jitter and a 15-second maximum. A numeric `Retry-After` header is honored up to that same maximum. If all attempts fail, the popup uses an older cached reading if available; otherwise, it shows an error.
+Other 4xx responses (such as a rejected key) and malformed responses are **not** retried, because they would fail again.
 
-The popup gives more specific messages for rejected API keys (401/403), missing or unsupported data (400/404), rate limiting (429), and network failures.
+| Setting | Value |
+| --- | --- |
+| Base delay | 1 second, doubling each retry (1 s, 2 s, 4 s) |
+| Jitter | Up to 250 ms of random extra delay |
+| Maximum delay | 15 seconds |
+| `Retry-After` header | Honored when it is a number, up to the 15-second maximum |
 
-## Caching, history, and local data
+If the popup is reset or a newer request starts while waiting, the old request is cancelled and its result is never shown.
 
-The extension uses browser `localStorage` for credentials, per-zone cache entries, and reading history.
+---
 
-| Data | Storage key or format | Behavior |
+## Caching, history and local data
+
+The extension uses the browser's `localStorage` for credentials, cache and history.
+
+| Data | Storage key | Behavior |
 | --- | --- | --- |
-| API key | `apiKey` | Saved after a valid form submission and removed by **Change region**. |
-| Selected zone | `regionName` | Saved with the API key. |
-| Cache | `carbonCache:<ZONE>` | One cache entry per zone; zone text is stored in uppercase in the key. |
-| History | `carbonHistory` | Newest readings first; limited to 20 entries. |
+| API key | `apiKey` | Saved after a valid form submission; removed by **Change region**. |
+| Selected zone | `regionName` | Saved together with the API key. |
+| Cache | `carbonCache:<ZONE>` | One entry per zone (zone name in uppercase). Holds the fetch time, expiry time and data. |
+| History | `carbonHistory` | Newest first, maximum 20 entries. |
 
-Each cache entry contains the fetch timestamp, expiration timestamp, and carbon data. Its lifetime is 30 minutes. Expired entries are retained so they can be used as a fallback if a refresh fails. Cache hits are not added as new history entries; only successful network fetches are recorded. The popup displays at most 10 history entries.
+Details:
 
-Clearing credentials does not delete cache or history. Cache and history are also retained if local-storage writes fail; those writes are best-effort optimizations and failures are logged.
+- A cache entry is **fresh for 30 minutes**. Expired entries are kept so they can be used as a fallback if a refresh fails.
+- Only successful **network** fetches are added to the history. Cache hits are not.
+- The popup shows the 10 most recent history entries.
+- Unreadable or malformed stored entries are ignored rather than crashing the popup.
+- If a `localStorage` write fails (for example the quota is full), the failure is logged and the popup keeps working.
+- **Change region** clears only the key and zone, not the cache or history.
+
+---
 
 ## Toolbar indicator
 
-The toolbar icon is drawn by the Manifest V3 background service worker. It starts as a green dot on extension installation or browser startup. When the popup renders a reading, it sends the carbon-intensity color to the service worker, which draws the dot using `OffscreenCanvas`.
+The toolbar icon is a colored dot drawn by the background service worker using `OffscreenCanvas`. It is green when the extension is installed, when the browser starts, and after **Change region**. Whenever the popup shows a reading, it updates the dot.
 
-The color is selected from the configured scale by choosing the nearest intensity reference:
+The color is the one belonging to the **nearest reference value** on the scale below. It is not a smooth gradient, and if two reference values are equally close, the lower one wins.
 
 | Reference intensity (g/kWh) | Color |
 | ---: | --- |
-| 0 | Green (`#2AA364`) |
-| 150 | Yellow (`#F5EB4D`) |
-| 600 | Brown (`#9E4229`) |
-| 750 | Dark brown (`#381D02`) |
-| 800 | Dark brown (`#381D02`) |
+| 0 | Green `#2AA364` |
+| 150 | Yellow `#F5EB4D` |
+| 600 | Brown `#9E4229` |
+| 750 | Dark brown `#381D02` |
+| 800 | Dark brown `#381D02` |
 
-This is a nearest-reference scale, not a continuous gradient. If two reference points are equally close, the earlier point in the scale is selected.
+For example, a reading of 400 g/kWh is closer to 600 than to 150, so the dot turns brown.
 
-## Architecture and project files
+---
+
+## Project structure
+
+```text
+.
+├── src/
+│   ├── index.js        Webpack entry point; starts the app
+│   ├── app.js          App flow: startup, submit, load, cache fallback, reset
+│   ├── api.js          API call, response parsing, retries, cancellation
+│   ├── storage.js      localStorage: credentials, cache, history
+│   ├── ui.js           All page changes: views, validation feedback, rendering
+│   ├── icon.js         Intensity to color, messages to the service worker
+│   ├── validation.js   Pure validation helpers
+│   ├── config.js       Shared constants and settings
+│   └── types.js        JSDoc type definitions (no runtime code)
+├── dist/
+│   ├── manifest.json   Manifest V3 definition
+│   ├── index.html      Popup markup
+│   ├── styles.css      Popup styling (supports light and dark mode)
+│   ├── background.js   Service worker that draws the toolbar dot
+│   ├── main.js         Generated popup bundle (do not edit by hand)
+│   └── images/         icon-128.png (toolbar/store icon), icon-300.png (logo), plants-people.png (popup artwork)
+├── release/            ZIP package of the extension for Microsoft Edge Add-ons
+├── webpack.config.js   Webpack settings (source maps in development only)
+├── package.json        Scripts, dependencies, Node/npm requirements
+└── package-lock.json   Locked dependency versions
+```
 
 ### Source modules
 
 | File | Responsibility |
 | --- | --- |
-| `src/index.js` | Webpack entry point. Imports the app, starts popup bootstrap, and exports selected pure helpers for testing. |
-| `src/app.js` | Coordinates startup, form submission, loading, result display, cache fallback, and reset behavior. |
-| `src/api.js` | Calls the India Energy Maps API, parses response shapes, applies retry/backoff behavior, and supports cancellation of superseded requests. |
-| `src/storage.js` | Reads and writes credentials, cache entries, and history in `localStorage`. |
-| `src/ui.js` | Finds popup elements, manages validation feedback and views, and renders progress, results, and history. |
-| `src/icon.js` | Maps carbon intensity to a color and sends icon-update messages to the background service worker. |
-| `src/validation.js` | Provides pure validation helpers for API keys, zones, carbon data, and cache entries. |
-| `src/config.js` | Defines shared API, zone, timeout, retry, cache, history, and icon-scale settings. |
-| `src/types.js` | Documents shared data shapes using JSDoc typedefs; it contains no runtime code. |
+| `src/index.js` | Entry point. Starts the popup and re-exports a few pure helpers for future unit tests. |
+| `src/app.js` | Coordinates startup, form submission, loading, result display, cache fallback and reset. Contains no low-level storage, network or page code. |
+| `src/api.js` | Calls the API, parses several response shapes, applies retry/backoff and supports cancelling superseded requests. Knows nothing about the page. |
+| `src/storage.js` | The only file that reads or writes `localStorage`. |
+| `src/ui.js` | The only file that touches the page. Builds the progress bar, data-source note and history list, switches views, validates the form and renders results. |
+| `src/icon.js` | Maps intensity to a color and asks the service worker to redraw the dot. Safe to call outside an extension. |
+| `src/validation.js` | Pure functions for checking API keys, zones, carbon data and cache entries. |
+| `src/config.js` | Every setting in one place: storage keys, zones, API URL, timeouts, retries, cache lifetime, history limits and the color scale. |
+| `src/types.js` | Shared JSDoc typedefs such as `CarbonData`, `CacheEntry` and `HistoryEntry`. |
 
-### Extension and build files
+### Dependencies
 
-| File or directory | Responsibility |
-| --- | --- |
-| `webpack.config.js` | Configures webpack and enables source maps only in development mode. |
-| `package.json` | Declares npm scripts, runtime dependencies, development dependencies, Node/npm requirements, and package metadata. |
-| `package-lock.json` | Locks the npm dependency tree for reproducible installs. |
-| `dist/manifest.json` | Declares the Manifest V3 extension, popup, background service worker, and host permissions. |
-| `dist/index.html` | Popup markup and form fields. |
-| `dist/styles.css` | Popup styling. |
-| `dist/background.js` | Service worker that handles icon-update messages and draws the toolbar dot. |
-| `dist/main.js` | Webpack-generated popup bundle. |
-| `dist/images/` | Popup artwork and extension icon assets. |
-| `privacy-policy.html` | Privacy policy to host publicly for store submissions. |
+| Package | Type | Purpose |
+| --- | --- | --- |
+| `axios` | Runtime | Makes the HTTP request to the API. |
+| `webpack`, `webpack-cli` | Development | Bundle `src/` into `dist/main.js`. |
+
+---
 
 ## Permissions and API-key handling
 
-The Manifest V3 manifest grants host access only to `https://api.energymap.in/*`, which is the host used for carbon-intensity requests.
+The manifest requests a single host permission, `https://api.energymap.in/*`, which is the only server the extension talks to. It does not execute remotely hosted code.
 
-The API key is stored in the extension's local storage and sent to the API in the request header. Do not treat browser local storage as encrypted secret storage. Avoid sharing browser profiles or extension data containing a key, and revoke or replace the key through the provider if it is exposed.
+Your API key is stored in the extension's `localStorage` and sent only to India Energy Maps in a request header. **Browser local storage is not encrypted.** Do not share a browser profile that contains your key, and revoke or replace the key with the provider if you think it has been exposed.
 
-## Publishing
+---
 
-Before submitting, host `privacy-policy.html` at a public URL and make sure the store listing includes screenshots and a support contact. In each store dashboard, accurately disclose that the API key is stored locally and sent directly to India Energy Maps, and justify the API host permission. The extension does not execute remotely hosted code.
+## Publishing to the stores
 
-To create a store package, run `npm run build`, then ZIP the **contents** of `dist` so that `manifest.json` is at the ZIP root. Upload the package separately through the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole) and [Microsoft Edge Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/public/login). The stores require developer accounts and review before publication. Increase the manifest version for every later package submission.
+The `release` folder contains a ZIP package of the extension, ready to upload to the **Microsoft Edge Add-ons** store. It is a ZIP of the contents of `dist`, so `manifest.json` sits at the root of the ZIP.
+
+To publish (or publish an update):
+
+1. Run `npm run build` so `dist/main.js` is up to date.
+2. Increase the `version` in `dist/manifest.json`. Every new submission needs a higher version than the last.
+3. Create a new ZIP of the **contents** of `dist` (not the `dist` folder itself) and place it in `release`.
+4. Upload the ZIP in the [Microsoft Edge Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/public/login). A developer account is required, and submissions are reviewed before they go live.
+5. In the store listing, add screenshots and a support contact, and disclose that the API key is stored locally and sent directly to India Energy Maps. Justify the `https://api.energymap.in/*` host permission.
+
+The same ZIP can also be submitted to the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole), since both browsers use Chromium and Manifest V3.
+
+Stores may ask for a privacy policy because the extension stores an API key and calls an external service. This repository does not include one, so you may need to host your own at a public URL if the store asks for it.
+
+---
 
 ## Testing and verification
 
-There is currently no automated test suite configured. The `npm test` command is a placeholder that exits with an error. The available project build check is:
+There is no automated test suite yet, and `npm test` is a placeholder that exits with an error. The available check is:
 
 ```sh
 npm run build
 ```
 
-For a manual smoke test, load `dist` as an unpacked extension and verify:
+### Manual smoke test
 
-1. The setup form accepts a supported zone and a sufficiently long key.
-2. An invalid zone or too-short key receives validation feedback.
-3. A valid API response displays carbon intensity and fossil-fuel percentage when provided.
-4. The toolbar dot changes color after a reading is rendered.
-5. Reopening the popup uses a fresh cache entry when available.
-6. After a cache entry expires, a successful fetch updates the result and history.
-7. A failed refresh displays an older cached result when one exists.
-8. **Change region** clears saved credentials and returns to setup.
+Load `dist` as an unpacked extension and check that:
 
-Use a test API key only for a live API smoke test. Automated tests should mock the API and browser extension APIs rather than depend on a real key or live network.
+1. The setup form accepts a supported zone and a long-enough key.
+2. An invalid zone or a too-short key shows validation feedback.
+3. A valid response shows carbon intensity and, when provided, the fossil-fuel percentage.
+4. The toolbar dot changes color after a reading is shown.
+5. Reopening the popup uses a fresh cache entry when one exists.
+6. After the cache expires, a successful fetch updates the result and the history.
+7. A failed refresh shows an older cached reading when one exists.
+8. **Change region** clears the saved key and zone and returns to setup.
+
+Use a test API key only for live smoke tests. Future automated tests should mock the API and the browser extension APIs instead of using a real key or the live network. The pure helpers re-exported from `src/index.js` (`isValidApiKey`, `isValidRegionCode`, `isValidCacheEntry`, `isCacheFresh`, `isRetryableError`, `getRetryDelay`, `formatAge`, `getColorForIntensity`) are good first candidates.
+
+---
 
 ## Troubleshooting
 
-| Symptom | Possible cause or action |
+| Symptom | Possible cause or fix |
 | --- | --- |
-| The API key is rejected | Confirm the key is active and correct. The local form check only checks its minimum length. |
-| The popup reports no data for a zone | Verify the selected zone and try again later. |
-| A rate-limit message appears | The API returned HTTP 429. Wait before trying again; transient failures are retried automatically. |
-| An older reading appears | The latest request failed and the extension displayed a retained cache entry. The popup indicates the age of the reading. |
-| The extension shows a network error | Check connectivity and confirm that the browser can reach the India Energy Maps API. |
-| Changes to source files are not visible | Run `npm run build`, then reload the extension from the browser's extensions page. |
-| The toolbar icon remains at its default color | Open the popup and allow a reading to load; the default icon is used at installation/startup and after credentials are cleared. |
+| "The API key was rejected" | Check the key is active and typed correctly. The form only checks its length. |
+| "No data for the region you requested" | Check the selected zone and try again later. |
+| Rate-limit message | The API returned HTTP 429. Wait a few minutes. Temporary failures are retried automatically. |
+| An older reading appears | The latest request failed, so a retained cache entry is shown with its age. |
+| "The Energy Maps API could not be reached" | Check your connection and that the browser can reach `api.energymap.in`. |
+| My code changes don't appear | Run `npm run build`, then reload the extension on the extensions page. |
+| The toolbar icon stays green | Open the popup and let a reading load. Green is the default after install, browser start and **Change region**. |
 
-## License and acknowledgement
+---
 
-The `package.json` metadata declares the project license as MIT.
+## License and acknowledgements
 
-The toolbar-dot concept was inspired by the [Energy Lollipop extension](https://energylollipop.com/).
+Released under the **MIT** license, as declared in `package.json`.
+
+Built as part of Microsoft's [Web Development for Beginners](https://github.com/microsoft/Web-Dev-For-Beginners) curriculum.
+
+The toolbar-dot idea was inspired by the [Energy Lollipop extension](https://energylollipop.com/).
