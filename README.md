@@ -13,11 +13,25 @@ Carbon Trigger is a Chromium browser extension (Chrome, Edge and other Manifest 
 
 This project was built as part of Microsoft's [Web Development for Beginners](https://github.com/microsoft/Web-Dev-For-Beginners) curriculum, in the browser extension project. It was then extended well beyond the basic lesson with caching, reading history, retry handling, input validation and a service-worker-drawn toolbar icon.
 
+## Get it from Microsoft Edge Add-ons
+
+Carbon Trigger has been submitted to the **Microsoft Edge Add-ons** store (version 0.1.0) and is currently in review. Once it is approved, it will be listed publicly and you can install it in one click, without building it yourself.
+
+**How to find it once it is live:**
+
+1. Open Microsoft Edge and go to the [Edge Add-ons store](https://microsoftedge.microsoft.com/addons).
+2. Search for **Carbon Trigger**. You can also try the keywords `carbon usage tracker`, `carbon intensity`, `chrome extension` or `edge extension`.
+3. Or browse the **News And Weather** category, where the extension is listed.
+4. Click **Get**, then **Add extension**.
+
+> **Status:** In review. The direct store link will be added here once the extension is published. Until then, you can build and load it yourself using the steps below.
+
 ---
 
 ## Table of contents
 
 - [About this project](#about-this-project)
+- [Get it from Microsoft Edge Add-ons](#get-it-from-microsoft-edge-add-ons)
 - [Features](#features)
 - [Quick start](#quick-start)
 - [Requirements](#requirements)
@@ -30,6 +44,7 @@ This project was built as part of Microsoft's [Web Development for Beginners](ht
 - [Caching, history and local data](#caching-history-and-local-data)
 - [Toolbar indicator](#toolbar-indicator)
 - [Project structure](#project-structure)
+- [Privacy](#privacy)
 - [Permissions and API-key handling](#permissions-and-api-key-handling)
 - [Publishing to the stores](#publishing-to-the-stores)
 - [Testing and verification](#testing-and-verification)
@@ -54,6 +69,8 @@ This project was built as part of Microsoft's [Web Development for Beginners](ht
 ---
 
 ## Quick start
+
+The steps below build and load the extension yourself. Once the extension is live in the Edge Add-ons store, you can install it from there instead.
 
 ```sh
 npm install
@@ -329,6 +346,18 @@ For example, a reading of 400 g/kWh is closer to 600 than to 150, so the dot tur
 
 ---
 
+## Privacy
+
+Carbon Trigger has a privacy policy, which is also provided to the Microsoft Edge Add-ons store. In short:
+
+- Your **API key and zone are stored only in your browser**, on your device.
+- Your API key is sent **only to India Energy Maps** (`api.energymap.in`) to fetch carbon-intensity data.
+- The extension **collects no personal information** and has no analytics or tracking.
+- It does **not** read your browsing activity or the pages you visit.
+- Nothing is sent to the developer.
+
+Choosing **Change region** removes your saved key and zone. Cached readings and history remain in your browser until you clear the extension's data or remove the extension.
+
 ## Permissions and API-key handling
 
 The manifest requests a single host permission, `https://api.energymap.in/*`, which is the only server the extension talks to. It does not execute remotely hosted code.
@@ -347,11 +376,11 @@ To publish (or publish an update):
 2. Increase the `version` in `dist/manifest.json`. Every new submission needs a higher version than the last.
 3. Create a new ZIP of the **contents** of `dist` (not the `dist` folder itself) and place it in `release`.
 4. Upload the ZIP in the [Microsoft Edge Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/public/login). A developer account is required, and submissions are reviewed before they go live.
-5. In the store listing, add screenshots and a support contact, and disclose that the API key is stored locally and sent directly to India Energy Maps. Justify the `https://api.energymap.in/*` host permission.
+5. In the store listing, add screenshots and a support contact, add your privacy policy URL, and disclose that the API key is stored locally and sent directly to India Energy Maps. Justify the `https://api.energymap.in/*` host permission.
 
 The same ZIP can also be submitted to the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole), since both browsers use Chromium and Manifest V3.
 
-Stores may ask for a privacy policy because the extension stores an API key and calls an external service. This repository does not include one, so you may need to host your own at a public URL if the store asks for it.
+Because the extension stores an API key and calls an external service, the store listing needs a public privacy policy URL. Use the same policy link in the privacy section of the store submission.
 
 ---
 
