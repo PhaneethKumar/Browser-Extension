@@ -16,8 +16,9 @@ This project was built as part of Microsoft's [Web Development for Beginners](ht
 ## Get it from Microsoft Edge Add-ons
 
 Carbon Trigger is now available on **Microsoft Edge Add-ons** store (version 0.1.0). 
+[Link to Extension](https://microsoftedge.microsoft.com/addons/detail/carbon-trigger/ddjoieonhphkfllmhffoieeikcipimaj)
 
-**How to find it once it is live:**
+**How to find it in case link doesn't work:**
 
 1. Open Microsoft Edge and go to the [Edge Add-ons store](https://microsoftedge.microsoft.com/addons).
 2. Search for **Carbon Trigger**. You can also try the keywords `carbon usage tracker`, `carbon intensity`, `chrome extension` or `edge extension`.
